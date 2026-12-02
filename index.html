@@ -273,7 +273,7 @@ video{width:100%;border-radius:12px;background:#000;max-height:50vh}
 <div id="layer"></div>
 <input type="file" id="fPhoto" accept="image/*" capture="environment" hidden>
 <input type="file" id="fImg" accept="image/*" hidden>
-<input type="file" id="fJson" accept=".json,application/json,text/plain" hidden>
+<input type="file" id="fJson" accept=".html,.htm,text/html,.json,application/json,text/plain" hidden>
 <script src="config.js"></script>
 <script src="vendor/qrcode.min.js"></script>
 <script src="vendor/jsqr.min.js"></script>
@@ -350,7 +350,7 @@ const ask = (msg, cb, yes = 'نعم') => { confirmCb = cb; sheet(`<h3>${esc(msg)
 const copy = async (text, el) => { try { await navigator.clipboard.writeText(text); toast('نُسخ النص'); } catch (e) { if (el) { el.select(); } toast('حدّدي النص وانسخيه يدوياً'); } };
 let dlCap = null;
 try { if (window.claude && window.claude.use) window.claude.use('downloads').then(d => { dlCap = d; }).catch(() => {}); } catch (e) {}
-const download = async (name, text, type = 'application/json') => { if (dlCap) { try { await dlCap.save({filename:name, data:text}); toast('حُفظ الملف'); } catch (e) { toast('لم يُحفظ الملف'); } return; } try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type})); a.download = name; document.body.appendChild(a); a.click(); a.remove(); toast('بدأ التنزيل'); } catch (e) { toast('تعذّر التنزيل هنا، استخدمي النسخ'); } };
+const download = async (name, text, type = 'application/json') => { if (dlCap) { try { await dlCap.save({filename:name, data:text}); toast('حُفظ الملف'); } catch (e) { toast('لم يُحفظ الملف'); } return; } try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type})); a.download = name; document.body.appendChild(a); a.click(); a.remove(); toast('بدأ التنزيل'); } catch (e) { toast('تعذّر التنزيل في هذا المتصفح'); } };
 
 /* ---------- ترميز الرموز ---------- */
 const b64 = s => { const b = new TextEncoder().encode(s); let bin = ''; for (const x of b) bin += String.fromCharCode(x); return btoa(bin); };
@@ -555,12 +555,12 @@ function vSetup() {
   </section>
   <section class="card"><h3>نقل القوائم إلى جوالات المعلمات</h3>
     <p class="note">تستقبلها المعلمة من شاشة «المعلمة». الأفضل النقل بالرمز أو بالمشاركة القريبة بين الجوالين، وتجنّب مجموعات المراسلة.</p>
-    <div class="btns"><button type="button" class="btn pri" data-a="showPkg" ${db.classes.length ? '' : 'disabled'}>عرض رمز القوائم</button><button type="button" class="btn" data-a="dlPkg" ${db.classes.length ? '' : 'disabled'}>تنزيل ملف القوائم</button><button type="button" class="btn" data-a="copyPkg" ${db.classes.length ? '' : 'disabled'}>نسخ القوائم كنص</button></div>
+    <div class="btns"><button type="button" class="btn pri" data-a="showPkg" ${db.classes.length ? '' : 'disabled'}>عرض رمز القوائم</button><button type="button" class="btn" data-a="dlPkg" ${db.classes.length ? '' : 'disabled'}>تنزيل ملف القوائم</button></div>
   </section>
   <section class="card"><h3>النسخة الاحتياطية</h3>
     ${db.lastBackup ? `<p class="note">آخر نسخة: ${esc(dayG(db.lastBackup))}</p>` : ''}
-    <p class="note">احفظي نسخة بعد كل تعديل، وانقليها لجهاز نائبتك.</p>
-    <div class="btns"><button type="button" class="btn" data-a="dlBackup">حفظ نسخة</button><button type="button" class="btn" data-a="copyBackup">نسخ النسخة كنص</button><button type="button" class="btn" data-a="openJson">استرجاع من ملف</button><button type="button" class="btn" data-a="pasteDlg">استرجاع من نص</button></div>
+    <p class="note">احفظي نسخة بعد كل تعديل، وانقليها لجهاز نائبتك. تُنزَّل النسخة تقريراً يُفتح في المتصفح، وبداخله بيانات الاسترجاع.</p>
+    <div class="btns"><button type="button" class="btn pri" data-a="dlBackup">حفظ نسخة</button><button type="button" class="btn" data-a="openJson">استرجاع من ملف</button></div>
   </section>
   ${FB ? `<section class="card"><h3>مشاركة ملخصات الأثر</h3>
     <label style="display:flex;gap:10px;align-items:flex-start;font-size:15px;cursor:pointer"><input type="checkbox" id="s-share" ${db.share ? 'checked' : ''} style="width:22px;height:22px;flex:none;margin:2px 0 0"> إرسال ملخص كل تمرين إلى صاحبة المبادرة لقياس الأثر</label>
@@ -597,6 +597,39 @@ const parseImport = text => {
 };
 
 const pkgText = (only = null) => encodeZ({k:'cls', sid:db.sid, sn:db.school.name, cls:db.classes.filter(c => !only || c.id === only).map(c => ({id:c.id, name:c.name, room:c.room, lv:c.lv, st:c.st.map(s => [s.n, s.name, s.w ? 1 : 0])}))});
+/* النسخة الاحتياطية: تقرير HTML مقروء (أعداد وسجل دون أسماء) وبداخله بيانات الاسترجاع المضغوطة */
+const backupHtml = code => {
+  const sc = db.school, t = now(), act = c => activeSt(c).length, tot = db.classes.reduce((p, c) => p + act(c), 0);
+  const row = (k, v) => `<tr><th>${k}</th><td>${esc(v || '—')}</td></tr>`;
+  const cls = db.classes.map(c => `<tr><td class="l">${esc(c.name)}</td><td class="l">${esc(c.room || '—')}</td><td>${AR(act(c))}</td><td>${AR(c.st.length - act(c))}</td><td>${AR(c.lv)}</td></tr>`).join('');
+  const evs = [...db.events].reverse().map(e => { const a = agg(e); return `<tr><td>${esc(new Date(e.start).toLocaleDateString('ar-SA-u-ca-gregory-nu-arab'))}</td><td>${esc(EVT[e.type])}</td><td class="l">${esc(SCEN[e.scen].t)}</td><td>${AR(a.p + a.i + a.f)}</td><td>${e.evac ? mmss(e.evac - e.start) : '—'}</td><td>${a.all ? mmss(a.done - e.start) : '—'}</td><td>${AR(a.m)}</td></tr>`; }).join('');
+  return `<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>نسخة احتياطية — ${esc(sc.name || 'نظام تطبيق حماية')}</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f8f9fa;color:#344767;font:500 15px/1.6 Tajawal,Tahoma,"Segoe UI","Noto Sans Arabic",sans-serif}
+header{margin:16px;border-radius:12px;background:linear-gradient(310deg,#335f63,#2e6277);color:#fff;text-align:center;padding:32px 20px}
+h1{font-size:24px;margin:0}header p{margin:6px 0 0}
+main{max-width:1000px;margin:0 auto;padding:16px}
+section{background:#fff;border-radius:16px;box-shadow:0 20px 27px rgba(0,0,0,.05);padding:24px;margin:0 0 16px}
+h2{font-size:22px;font-weight:500;margin:0 0 14px}
+.s{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:10px;border-bottom:1px solid #e3e7ec;text-align:center;white-space:nowrap}thead th{color:#53565a;font-size:13px}
+td.l{text-align:start;white-space:normal;min-width:7.5em}.kv th{text-align:start;color:#53565a;width:40%}.kv td{text-align:start;white-space:normal}
+tfoot th{background:#f8f9fa}.n{color:#53565a;margin:0}.r{border-inline-start:4px solid #008675}
+@media(max-width:600px){main{padding:8px 16px}section{padding:20px 16px}th,td{padding:9px 6px}.kv td{min-width:0}}
+@media print{body{background:#fff}header{background:none;color:#000;margin:0;padding:0 0 12px;text-align:start}section{box-shadow:none;border:1px solid #bbb}}
+</style></head><body>
+<header><h1>نسخة احتياطية — نظام تطبيق حماية</h1><p>${esc(sc.name || '')}</p><p>${esc(dayH(t))} · ${esc(dayG(t))} · ${clock(t)}</p></header>
+<main>
+<section><h2>بيانات المدرسة</h2><table class="kv">${row('اسم المدرسة', sc.name)}${row('المرحلة', sc.stage)}${row('الموقع', sc.address)}${row('مدخل فرق الطوارئ', sc.entrance)}${row('زمن آخر حصر ورقي', sc.baseline ? AR(sc.baseline) + ' دقيقة' : '')}</table></section>
+<section><h2>الفصول (${AR(db.classes.length)})</h2>${db.classes.length ? `<div class="s"><table><thead><tr><th>الفصل</th><th>القاعة</th><th>الطالبات</th><th>المنسحبات</th><th>إصدار القائمة</th></tr></thead><tbody>${cls}</tbody><tfoot><tr><th>الإجمالي</th><th></th><th>${AR(tot)}</th><th></th><th></th></tr></tfoot></table></div>` : '<p class="n">لا توجد فصول.</p>'}</section>
+<section><h2>سجل التمارين — نموذج (١٢)</h2>${db.events.length ? `<div class="s"><table><thead><tr><th>التاريخ</th><th>النوع</th><th>الفرضية</th><th>الحاضرات</th><th>زمن الإخلاء</th><th>زمن الحصر</th><th>مفقودة</th></tr></thead><tbody>${evs}</tbody></table></div>` : '<p class="n">لا توجد أحداث مسجّلة.</p>'}</section>
+<section class="r"><h2>الاسترجاع</h2><p class="n">هذا الملف نسخة كاملة من بيانات النظام على الجهاز، ومنها قوائم أسماء الطالبات محفوظة داخله دون أن تظهر هنا. لاسترجاعها: افتحي النظام، ثم «الإعداد والقوائم»، ثم «استرجاع من ملف»، واختاري هذا الملف. احفظيه في مكان آمن، ولا ترسليه في مجموعات المراسلة.</p></section>
+</main>
+<script type="application/x-himaya" id="himaya-data">${code}<\/script>
+</body></html>`;
+};
 const showQR = (texts, title, note) => { qrPages = {texts, i:0, title, note}; drawQR(); };
 const drawQR = () => {
   const q = qrPages, n = q.texts.length;
@@ -615,7 +648,7 @@ function vTeacher() {
   <div class="warn">في ${esc(sc)}: لا تفتحي الجوال إلا بعد الخروج من المبنى.</div>
   ${db.classes.length ? `<div class="grid">${db.classes.map(c => `<button type="button" class="cls" data-a="tStart" data-id="${c.id}"><b>${esc(c.name)}</b><span>${AR(activeSt(c).length)} طالبة</span></button>`).join('')}</div>` : `<div class="okbox"><b>لا توجد قوائم على هذا الجهاز</b><br>استلميها من مسؤولة الحصر أو القائدة.</div>`}
   <div class="card"><h3>استلام القوائم</h3>
-    <div class="btns"><button type="button" class="btn pri" data-a="scan" data-for="cls">مسح رمز القوائم</button><button type="button" class="btn" data-a="openJson">فتح ملف القوائم</button><button type="button" class="btn" data-a="pasteDlg">لصق نص القوائم</button></div>
+    <div class="btns"><button type="button" class="btn pri" data-a="scan" data-for="cls">مسح رمز القوائم</button><button type="button" class="btn" data-a="openJson">فتح ملف القوائم</button></div>
     <label class="f"><span>اسمك (يظهر في التقرير)</span><input type="text" id="t-name" data-f="teacher" value="${esc(db.teacher)}"></label>
   </div>`;
 }
@@ -917,12 +950,8 @@ const A = {
   pkgQR:async b => { const p = split(await pkgText(b.dataset.id || null)); showQR(p, b.dataset.id ? 'رمز قائمة ' + clsById(b.dataset.id).name : 'رمز قوائم كل الفصول', p.length > 1 ? `القوائم في ${AR(p.length)} رموز. تمسحها المعلمة بالترتيب من شاشة «المعلمة».` : 'تمسحه المعلمة من شاشة «المعلمة».'); },
   qrNext:() => { qrPages.i++; drawQR(); }, qrPrev:() => { qrPages.i--; drawQR(); },
   dlPkg:async () => download('himaya-lists.json', await pkgText(), 'text/plain'),
-  copyPkg:async () => { const t = await pkgText(); sheet(`<h3>نص القوائم</h3><textarea id="cp" rows="6" readonly>${esc(t)}</textarea><div class="btns"><button type="button" class="btn pri" data-a="copyTx" data-t="cp">نسخ</button><button type="button" class="btn" data-a="close">إغلاق</button></div>`); },
-  dlBackup:async () => { db.lastBackup = now(); save(); await download('himaya-backup-' + new Date().toISOString().slice(0, 10) + '.json', await encodeZ({k:'backup', db})); render(); },
-  copyBackup:async () => { db.lastBackup = now(); save(); sheet(`<h3>النسخة الاحتياطية كنص</h3><textarea id="cp" rows="6" readonly>${esc(await encodeZ({k:'backup', db}))}</textarea><div class="btns"><button type="button" class="btn pri" data-a="copyTx" data-t="cp">نسخ</button><button type="button" class="btn" data-a="close">إغلاق</button></div>`); },
+  dlBackup:async () => { db.lastBackup = now(); save(); await download('himaya-backup-' + new Date().toISOString().slice(0, 10) + '.html', backupHtml(await encodeZ({k:'backup', db})), 'text/html'); render(); },
   openJson:() => $('#fJson').click(),
-  pasteDlg:() => sheet(`<h3>لصق نص</h3><p class="note">ألصقي نص القوائم أو النسخة الاحتياطية.</p><textarea id="pst" rows="6"></textarea><div class="btns"><button type="button" class="btn pri" data-a="doPaste">متابعة</button><button type="button" class="btn" data-a="close">إلغاء</button></div>`),
-  doPaste:async () => { try { const o = await receive($('#pst').value); if (o.obj) handleObj(o.obj); else toast('النص ناقص'); } catch (e) { toast(e.message || 'النص غير صالح'); } },
   wipe:() => ask('مسح كل بيانات هذا الجهاز نهائياً؟ احفظي نسخة أولاً.', () => { db = fresh(); save(); go('home'); }, 'مسح'),
   tStart:b => startTeacher(b.dataset.id),
   setLoc:b => { db.ts.loc = b.dataset.k; save(); closeSheet(); render(); },
@@ -982,7 +1011,7 @@ document.addEventListener('change', e => {
 document.addEventListener('input', e => { if (e.target.id === 'exQ') { const q = norm(e.target.value); document.querySelectorAll('#exList [data-q]').forEach(r => { r.hidden = q && !r.dataset.q.includes(q); }); } });
 const onImg = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; const m = $('#scanMsg'); if (m) m.textContent = 'جارٍ قراءة الصورة…'; const txt = await decodeImage(f); if (txt) handleScan(txt); else if ($('#scanMsg')) $('#scanMsg').textContent = 'لم يُقرأ الرمز. قرّبي الصورة واجعلي الرمز واضحاً.'; };
 $('#fPhoto').addEventListener('change', onImg); $('#fImg').addEventListener('change', onImg);
-$('#fJson').addEventListener('change', async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const t = await f.text(); let o; try { o = await receive(t); } catch (x) { const j = JSON.parse(t); o = {obj:j.k ? j : {k:'backup', db:j}}; } if (o.obj) handleObj(o.obj); } catch (x) { toast('الملف غير صالح'); } });
+$('#fJson').addEventListener('change', async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { let t = await f.text(); const em = t.match(/<script[^>]*id="himaya-data"[^>]*>([^<]*)<\/script>/); if (em) t = em[1].trim(); let o; try { o = await receive(t); } catch (x) { const j = JSON.parse(t); o = {obj:j.k ? j : {k:'backup', db:j}}; } if (o.obj) handleObj(o.obj); } catch (x) { toast('الملف غير صالح'); } });
 const tick = () => document.querySelectorAll('[data-tick]').forEach(el => { el.textContent = mmss(now() - +el.dataset.tick); });
 setInterval(tick, 1000);
 if ('serviceWorker' in navigator && !inFrame && (location.protocol === 'https:' || location.hostname === 'localhost')) { navigator.serviceWorker.register('sw.js').catch(() => {}); }
