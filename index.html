@@ -24,16 +24,27 @@
 @font-face{font-family:Tajawal;font-style:normal;font-weight:700;font-display:swap;src:url(fonts/tajawal-arabic-700-normal.woff2) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
 @font-face{font-family:Tajawal;font-style:normal;font-weight:500;font-display:swap;src:url(fonts/tajawal-latin-500-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 @font-face{font-family:Tajawal;font-style:normal;font-weight:700;font-display:swap;src:url(fonts/tajawal-latin-700-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
-:root{color-scheme:light dark;
-  --bg:light-dark(#f8f9fa,#0f141c);--card:light-dark(#ffffff,#18202c);--ink:light-dark(#344767,#e6ebf3);--mut:light-dark(#53565a,#a7b1c0);
-  --line:light-dark(#e3e7ec,#2b3544);--inb:light-dark(#d2d6da,#3a4556);--hov:light-dark(#f3f5f8,#202a38);
-  --g:#008675;--g1:#4aa090;--gt:light-dark(#007a6a,#5cc2ae);--g2:light-dark(#e6f4f1,#12302a);
+/* ألوان الوضع الفاتح بقيم ثابتة تعمل على كل المتصفحات (منها آيفون قبل iOS 17.5)،
+   ثم الوضع الداكن داخل @supports للمتصفحات التي تدعم light-dark() */
+:root{color-scheme:light;
+  --bg:#f8f9fa;--card:#ffffff;--ink:#344767;--mut:#53565a;
+  --line:#e3e7ec;--inb:#d2d6da;--hov:#f3f5f8;
+  --g:#008675;--g1:#4aa090;--gt:#007a6a;--g2:#e6f4f1;
   --grad:linear-gradient(310deg,#008675,#4aa090);--hero:linear-gradient(310deg,#335f63,#2e6277);
-  --b2:linear-gradient(310deg,light-dark(#ced4da,#2b3544),light-dark(#ebeff4,#36425a));--b2t:light-dark(#3a416f,#e6ebf3);
-  --r:#d7262e;--r2:light-dark(#fdeaea,#3a1517);--a:light-dark(#9a6400,#f0b43c);--a2:light-dark(#fff4da,#36290b);--n2:light-dark(#eceff3,#232c38);
-  --hrc:light-dark(rgba(52,71,103,.5),rgba(230,235,243,.28));--rowc:light-dark(rgba(52,71,103,.16),rgba(230,235,243,.12));
+  --b2:linear-gradient(310deg,#ced4da,#ebeff4);--b2t:#3a416f;
+  --r:#d7262e;--r2:#fdeaea;--a:#9a6400;--a2:#fff4da;--n2:#eceff3;
+  --hrc:rgba(52,71,103,.5);--rowc:rgba(52,71,103,.16);
   --shadow:0 20px 27px 0 rgba(0,0,0,.05);--bsh:0 4px 7px -1px rgba(0,0,0,.11),0 2px 4px -1px rgba(0,0,0,.07)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+@supports (color:light-dark(#000,#fff)){
+  :root{color-scheme:light dark;
+    --bg:light-dark(#f8f9fa,#0f141c);--card:light-dark(#ffffff,#18202c);--ink:light-dark(#344767,#e6ebf3);--mut:light-dark(#53565a,#a7b1c0);
+    --line:light-dark(#e3e7ec,#2b3544);--inb:light-dark(#d2d6da,#3a4556);--hov:light-dark(#f3f5f8,#202a38);
+    --gt:light-dark(#007a6a,#5cc2ae);--g2:light-dark(#e6f4f1,#12302a);
+    --b2:linear-gradient(310deg,light-dark(#ced4da,#2b3544),light-dark(#ebeff4,#36425a));--b2t:light-dark(#3a416f,#e6ebf3);
+    --r2:light-dark(#fdeaea,#3a1517);--a:light-dark(#9a6400,#f0b43c);--a2:light-dark(#fff4da,#36290b);--n2:light-dark(#eceff3,#232c38);
+    --hrc:light-dark(rgba(52,71,103,.5),rgba(230,235,243,.28));--rowc:light-dark(rgba(52,71,103,.16),rgba(230,235,243,.12))}
+  :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:500 16px/1.6 Tajawal,Tahoma,"Segoe UI","Noto Sans Arabic","Geeza Pro",sans-serif;overflow-x:clip}
