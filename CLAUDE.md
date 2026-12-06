@@ -28,6 +28,8 @@
 | `firestore.rules` | قواعد الحماية؛ مكان البريد يُستبدل ببريد صاحبة المبادرة |
 | `sw.js` | التخزين دون اتصال. **يُرفع رقم `CACHE` عند كل نشر** |
 | `vendor/` | qrcode-generator 1.4.4 و jsQR 1.4.0 (مع بديل من jsdelivr إن غابت) |
+| `icon.svg`, `icon-192.png`, `icon-512.png` | شعار النظام (باب أبيض وسهم خروج على أخضر `#008675`) |
+| `apple-touch-icon.png`, `icon-maskable-512.png` | أيقونة آيفون (180، مربعة كاملة) وأيقونة أندرويد القابلة للقص؛ مُدرجتان في `sw.js` |
 | `fonts/` | خط Tajawal (500 و700، عربي ولاتيني) بصيغة woff2 مع رخصة OFL؛ مُدرج في `sw.js` |
 | `tests/` | اختبارات Playwright |
 | `README.md` | دليل النشر على GitHub Pages وربط Firebase بالعربية |
