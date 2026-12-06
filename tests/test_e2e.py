@@ -1,4 +1,4 @@
-import asyncio, json
+import asyncio, json, re
 from playwright.async_api import async_playwright
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -98,24 +98,26 @@ async def main():
         print('chalet:\n', await off.input_value('#tx-chalet'))
         await off.set_viewport_size({'width':1100,'height':900}); await off.click('[data-v=history]')
         await off.screenshot(path=OUT+'/13_history_wide.png', full_page=True)
-        # النسخة الاحتياطية: تقرير HTML بلا أسماء ظاهرة، ويُسترجع منه كل شيء على جهاز آخر
+        # النسخة الاحتياطية: ملف PDF بلا أسماء ظاهرة، ويُسترجع منه كل شيء على جهاز آخر (والنسخ HTML القديمة كذلك)
         await off.click('#homeBtn'); await off.click('[data-v=setup]')
         async with off.expect_download() as dl: await off.click('[data-a=dlBackup]')
-        d = await dl.value; bpath = await d.path()
-        print('backup file', d.suggested_filename)
+        d = await dl.value; bpath = await d.path(); raw = open(bpath, 'rb').read()
+        open(OUT+'/14_backup.pdf', 'wb').write(raw)
         src = json.loads(await off.evaluate("localStorage.getItem('himaya-field-v1')"))
         names = [st['name'] for c in src['classes'] for st in c['st']]
-        v_ctx = await b.new_context(viewport={'width':390,'height':844}, device_scale_factor=2)
-        v = await ctx_page(v_ctx,'BAK'); await v.set_content(open(bpath, encoding='utf-8').read())
-        vis = await v.inner_text('body')
-        print('backup visible names:', sum(n in vis for n in names), '| has data:', await v.locator('#himaya-data').count())
-        await v.screenshot(path=OUT+'/14_backup_report.png', full_page=True)
-        r_ctx = await b.new_context(viewport={'width':390,'height':844})
-        r = await ctx_page(r_ctx,'RST'); await r.goto(URL)
-        await r.click('[data-v=setup]'); await r.set_input_files('#fJson', bpath); await r.wait_for_timeout(300)
-        await r.click('[data-a=confirmYes]'); await r.wait_for_timeout(300)
-        got = json.loads(await r.evaluate("localStorage.getItem('himaya-field-v1')"))
-        print('restored classes', len(got['classes']), '| events', len(got['events']), '| same names', [st['name'] for c in got['classes'] for st in c['st']] == names)
+        print('backup file', d.suggested_filename, '| pdf', raw[:5] == b'%PDF-', '| pages', len(re.findall(rb'/Type /Page\b', raw)),
+              '| names in file', sum(n.encode() in raw for n in names), '| has data', b'HMBK1:HM' in raw)
+        code = re.search(rb'HMBK1:(HM[23]:[A-Za-z0-9+/=]+)', raw).group(1).decode()
+        hpath = OUT+'/old_backup.html'
+        open(hpath, 'w', encoding='utf-8').write(f'<!DOCTYPE html><html><body><p>نسخة قديمة</p><script type="application/x-himaya" id="himaya-data">{code}</script></body></html>')
+        for tag, path in (('PDF', bpath), ('old HTML', hpath)):
+            r_ctx = await b.new_context(viewport={'width':390,'height':844})
+            r = await ctx_page(r_ctx,'RST'); await r.goto(URL)
+            await r.click('[data-v=setup]'); await r.set_input_files('#fJson', path); await r.wait_for_timeout(300)
+            await r.click('[data-a=confirmYes]'); await r.wait_for_timeout(300)
+            got = json.loads(await r.evaluate("localStorage.getItem('himaya-field-v1')"))
+            print('restored from', tag, '| classes', len(got['classes']), '| events', len(got['events']), '| same names', [st['name'] for c in got['classes'] for st in c['st']] == names)
+            await r_ctx.close()
         print('\n'.join(errs) or 'no console errors')
         await b.close()
 asyncio.run(main())

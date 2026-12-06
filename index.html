@@ -289,7 +289,7 @@ video{width:100%;border-radius:12px;background:#000;max-height:50vh}
 <div id="layer"></div>
 <input type="file" id="fPhoto" accept="image/*" capture="environment" hidden>
 <input type="file" id="fImg" accept="image/*" hidden>
-<input type="file" id="fJson" accept=".html,.htm,text/html,.json,application/json,text/plain" hidden>
+<input type="file" id="fJson" accept=".pdf,application/pdf,.html,.htm,text/html,.json,application/json,text/plain" hidden>
 <script src="config.js"></script>
 <script src="vendor/qrcode.min.js"></script>
 <script src="vendor/jsqr.min.js"></script>
@@ -575,7 +575,7 @@ function vSetup() {
   </section>
   <section class="card"><h3>النسخة الاحتياطية</h3>
     ${db.lastBackup ? `<p class="note">آخر نسخة: ${esc(dayG(db.lastBackup))}</p>` : ''}
-    <p class="note">احفظي نسخة بعد كل تعديل، وانقليها لجهاز نائبتك. تُنزَّل النسخة تقريراً يُفتح في المتصفح، وبداخله بيانات الاسترجاع.</p>
+    <p class="note">احفظي نسخة بعد كل تعديل، وانقليها لجهاز نائبتك. تُنزَّل النسخة ملف PDF يُحفظ ويُرسل كأي مستند، وبداخله بيانات الاسترجاع.</p>
     <div class="btns"><button type="button" class="btn pri" data-a="dlBackup">حفظ نسخة</button><button type="button" class="btn" data-a="openJson">استرجاع من ملف</button></div>
   </section>
   ${FB ? `<section class="card"><h3>مشاركة ملخصات الأثر</h3>
@@ -613,38 +613,94 @@ const parseImport = text => {
 };
 
 const pkgText = (only = null) => encodeZ({k:'cls', sid:db.sid, sn:db.school.name, cls:db.classes.filter(c => !only || c.id === only).map(c => ({id:c.id, name:c.name, room:c.room, lv:c.lv, st:c.st.map(s => [s.n, s.name, s.w ? 1 : 0])}))});
-/* النسخة الاحتياطية: تقرير HTML مقروء (أعداد وسجل دون أسماء) وبداخله بيانات الاسترجاع المضغوطة */
-const backupHtml = code => {
-  const sc = db.school, t = now(), act = c => activeSt(c).length, tot = db.classes.reduce((p, c) => p + act(c), 0);
-  const row = (k, v) => `<tr><th>${k}</th><td>${esc(v || '—')}</td></tr>`;
-  const cls = db.classes.map(c => `<tr><td class="l">${esc(c.name)}</td><td class="l">${esc(c.room || '—')}</td><td>${AR(act(c))}</td><td>${AR(c.st.length - act(c))}</td><td>${AR(c.lv)}</td></tr>`).join('');
-  const evs = [...db.events].reverse().map(e => { const a = agg(e); return `<tr><td>${esc(new Date(e.start).toLocaleDateString('ar-SA-u-ca-gregory-nu-arab'))}</td><td>${esc(EVT[e.type])}</td><td class="l">${esc(SCEN[e.scen].t)}</td><td>${AR(a.p + a.i + a.f)}</td><td>${e.evac ? mmss(e.evac - e.start) : '—'}</td><td>${a.all ? mmss(a.done - e.start) : '—'}</td><td>${AR(a.m)}</td></tr>`; }).join('');
-  return `<!DOCTYPE html>
-<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>نسخة احتياطية — ${esc(sc.name || 'نظام تطبيق حماية')}</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#f8f9fa;color:#344767;font:500 15px/1.6 Tajawal,Tahoma,"Segoe UI","Noto Sans Arabic",sans-serif}
-header{margin:16px;border-radius:12px;background:linear-gradient(310deg,#335f63,#2e6277);color:#fff;text-align:center;padding:32px 20px}
-h1{font-size:24px;margin:0}header p{margin:6px 0 0}
-main{max-width:1000px;margin:0 auto;padding:16px}
-section{background:#fff;border-radius:16px;box-shadow:0 20px 27px rgba(0,0,0,.05);padding:24px;margin:0 0 16px}
-h2{font-size:22px;font-weight:500;margin:0 0 14px}
-.s{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}
-th,td{padding:10px;border-bottom:1px solid #e3e7ec;text-align:center;white-space:nowrap}thead th{color:#53565a;font-size:13px}
-td.l{text-align:start;white-space:normal;min-width:7.5em}.kv th{text-align:start;color:#53565a;width:40%}.kv td{text-align:start;white-space:normal}
-tfoot th{background:#f8f9fa}.n{color:#53565a;margin:0}.r{border-inline-start:4px solid #008675}
-@media(max-width:600px){main{padding:8px 16px}section{padding:20px 16px}th,td{padding:9px 6px}.kv td{min-width:0}}
-@media print{body{background:#fff}header{background:none;color:#000;margin:0;padding:0 0 12px;text-align:start}section{box-shadow:none;border:1px solid #bbb}}
-</style></head><body>
-<header><h1>نسخة احتياطية — نظام تطبيق حماية</h1><p>${esc(sc.name || '')}</p><p>${esc(dayH(t))} · ${esc(dayG(t))} · ${clock(t)}</p></header>
-<main>
-<section><h2>بيانات المدرسة</h2><table class="kv">${row('اسم المدرسة', sc.name)}${row('المرحلة', sc.stage)}${row('الموقع', sc.address)}${row('مدخل فرق الطوارئ', sc.entrance)}${row('زمن آخر حصر ورقي', sc.baseline ? AR(sc.baseline) + ' دقيقة' : '')}</table></section>
-<section><h2>الفصول (${AR(db.classes.length)})</h2>${db.classes.length ? `<div class="s"><table><thead><tr><th>الفصل</th><th>القاعة</th><th>الطالبات</th><th>المنسحبات</th><th>إصدار القائمة</th></tr></thead><tbody>${cls}</tbody><tfoot><tr><th>الإجمالي</th><th></th><th>${AR(tot)}</th><th></th><th></th></tr></tfoot></table></div>` : '<p class="n">لا توجد فصول.</p>'}</section>
-<section><h2>سجل التمارين — نموذج (١٢)</h2>${db.events.length ? `<div class="s"><table><thead><tr><th>التاريخ</th><th>النوع</th><th>الفرضية</th><th>الحاضرات</th><th>زمن الإخلاء</th><th>زمن الحصر</th><th>مفقودة</th></tr></thead><tbody>${evs}</tbody></table></div>` : '<p class="n">لا توجد أحداث مسجّلة.</p>'}</section>
-<section class="r"><h2>الاسترجاع</h2><p class="n">هذا الملف نسخة كاملة من بيانات النظام على الجهاز، ومنها قوائم أسماء الطالبات محفوظة داخله دون أن تظهر هنا. لاسترجاعها: افتحي النظام، ثم «الإعداد والقوائم»، ثم «استرجاع من ملف»، واختاري هذا الملف. احفظيه في مكان آمن، ولا ترسليه في مجموعات المراسلة.</p></section>
-</main>
-<script type="application/x-himaya" id="himaya-data">${code}<\/script>
-</body></html>`;
+/* النسخة الاحتياطية: ملف PDF مقروء (أعداد وسجل دون أسماء) يُحفظ من واتساب كأي مستند،
+   وبداخله بيانات الاسترجاع ملفاً مرفقاً يبدأ بـ HMBK1: ويقرؤه «استرجاع من ملف» */
+const PG = {w:1240, h:1754, m:80};
+const backupPages = async () => {
+  try { await Promise.all(['500 28px Tajawal', '700 28px Tajawal'].map(f => document.fonts.load(f, 'حماية'))); } catch (e) {}
+  const sc = db.school, t = now(), act = c => activeSt(c).length, R = PG.w - PG.m, L = PG.m, W = PG.w - 2 * PG.m, BOT = PG.h - PG.m - 40;
+  const pages = []; let cv, cx, y;
+  const F = (w, s) => `${w} ${s}px Tajawal, Tahoma, "Segoe UI", "Noto Sans Arabic", sans-serif`;
+  const rr = (x, yy, w, h, r) => { cx.beginPath(); cx.moveTo(x + r, yy); cx.arcTo(x + w, yy, x + w, yy + h, r); cx.arcTo(x + w, yy + h, x, yy + h, r); cx.arcTo(x, yy + h, x, yy, r); cx.arcTo(x, yy, x + w, yy, r); cx.closePath(); };
+  const fit = (s, max) => { s = String(s ?? ''); if (cx.measureText(s).width <= max) return s; while (s.length > 1 && cx.measureText(s + '…').width > max) s = s.slice(0, -1); return s + '…'; };
+  const txt = (s, x, yy, font, color, align = 'right', max = 0) => { cx.font = font; cx.fillStyle = color; cx.textAlign = align; cx.fillText(max ? fit(s, max) : String(s ?? ''), x, yy); };
+  const page = () => { cv = document.createElement('canvas'); cv.width = PG.w; cv.height = PG.h; cv.dir = 'rtl'; cx = cv.getContext('2d'); cx.direction = 'rtl'; cx.textBaseline = 'middle'; cx.fillStyle = '#fff'; cx.fillRect(0, 0, PG.w, PG.h); pages.push(cv); y = PG.m; };
+  const need = h => { if (y + h > BOT) page(); };
+  const logo = (x, yy, s) => { const k = s / 34; cx.save(); cx.translate(x, yy); cx.scale(k, k); cx.fillStyle = '#fff'; rr(-2, -2, 38, 38, 9); cx.fill(); cx.fillStyle = '#008675'; rr(1, 1, 32, 32, 7); cx.fill(); cx.fillStyle = '#fff'; rr(5, 6, 11, 22, 1.5); cx.fill(); cx.strokeStyle = '#fff'; cx.lineWidth = 3; cx.lineCap = cx.lineJoin = 'round'; cx.beginPath(); cx.moveTo(20, 17); cx.lineTo(29, 17); cx.moveTo(25, 13); cx.lineTo(29, 17); cx.lineTo(25, 21); cx.stroke(); cx.restore(); };
+  const sect = s => { need(140); txt(s, R, y + 20, F(500, 34), '#344767'); y += 58; };
+  const wrap = (s, font, max) => { cx.font = font; const out = []; let line = ''; for (const w of String(s).split(' ')) { const tr = line ? line + ' ' + w : w; if (cx.measureText(tr).width > max && line) { out.push(line); line = w; } else line = tr; } if (line) out.push(line); return out; };
+  const table = (cols, rows, foot) => {
+    const xs = []; let x = R; for (const c of cols) { const w = c.w * W; xs.push([x, w]); x -= w; }
+    const cell = (v, i, yy, font, color) => { const [cxr, w] = xs[i], a = cols[i].a; if (a === 's') txt(v, cxr - 14, yy, font, color, 'right', w - 24); else txt(v, cxr - w / 2, yy, font, color, 'center', w - 16); };
+    const head = () => { cx.fillStyle = '#f1f3f5'; cx.fillRect(L, y, W, 48); cols.forEach((c, i) => cell(c.h, i, y + 24, F(700, 22), '#53565a')); y += 48; };
+    head();
+    for (const r of rows) {
+      if (y + 46 > BOT) { page(); head(); }
+      r.forEach((v, i) => cell(v, i, y + 23, F(500, 23), '#344767'));
+      cx.fillStyle = '#e3e7ec'; cx.fillRect(L, y + 45, W, 1); y += 46;
+    }
+    if (foot) { if (y + 46 > BOT) { page(); head(); } cx.fillStyle = '#f8f9fa'; cx.fillRect(L, y, W, 46); foot.forEach((v, i) => cell(v, i, y + 23, F(700, 23), '#344767')); y += 46; }
+    y += 30;
+  };
+  const restoreNote = () => {
+    const note = wrap('هذا الملف نسخة كاملة من بيانات النظام على الجهاز، ومنها قوائم أسماء الطالبات محفوظة داخله دون أن تظهر هنا. لاسترجاعها: افتحي النظام، ثم «الإعداد والقوائم»، ثم «استرجاع من ملف»، واختاري هذا الملف. احفظيه في مكان آمن، ولا ترسليه في مجموعات المراسلة.', F(500, 23), W - 70);
+    const nh = 84 + note.length * 38; need(nh);
+    cx.fillStyle = '#e6f4f1'; rr(L, y, W, nh, 18); cx.fill(); cx.fillStyle = '#008675'; cx.fillRect(R - 8, y + 14, 8, nh - 28);
+    txt('الاسترجاع', R - 32, y + 38, F(700, 27), '#344767');
+    note.forEach((l, i) => txt(l, R - 32, y + 82 + i * 38, F(500, 23), '#344767'));
+    y += nh + 30;
+  };
+  page();
+  const g = cx.createLinearGradient(PG.w, 0, 0, 260); g.addColorStop(0, '#335f63'); g.addColorStop(1, '#2e6277');
+  cx.fillStyle = g; rr(L - 24, y, W + 48, 236, 24); cx.fill();
+  logo(R - 104, y + 64, 104);
+  txt('نسخة احتياطية — نظام تطبيق حماية', R - 136, y + 78, F(700, 44), '#fff', 'right', W - 160);
+  txt(sc.name || '', R - 136, y + 134, F(500, 30), '#fff', 'right', W - 160);
+  txt(`${dayH(t)} · ${dayG(t)} · ${clock(t)}`, R - 136, y + 184, F(500, 25), 'rgba(255,255,255,.88)', 'right', W - 160);
+  y += 270;
+  restoreNote();
+  sect('بيانات المدرسة');
+  for (const [k, v] of [['اسم المدرسة', sc.name], ['المرحلة', sc.stage], ['الموقع', sc.address], ['مدخل فرق الطوارئ', sc.entrance], ['زمن آخر حصر ورقي', sc.baseline ? AR(sc.baseline) + ' دقيقة' : '']]) {
+    txt(k, R, y + 23, F(700, 24), '#53565a'); txt(v || '—', R - 330, y + 23, F(500, 24), '#344767', 'right', W - 340);
+    cx.fillStyle = '#e3e7ec'; cx.fillRect(L, y + 45, W, 1); y += 46;
+  }
+  y += 30;
+  sect(`الفصول (${AR(db.classes.length)})`);
+  if (db.classes.length) table([{h:'الفصل', w:.22, a:'s'}, {h:'القاعة', w:.34, a:'s'}, {h:'الطالبات', w:.14}, {h:'المنسحبات', w:.14}, {h:'إصدار القائمة', w:.16}],
+    db.classes.map(c => [c.name, c.room || '—', AR(act(c)), AR(c.st.length - act(c)), AR(c.lv)]),
+    ['الإجمالي', '', AR(db.classes.reduce((p, c) => p + act(c), 0)), '', '']);
+  else { txt('لا توجد فصول.', R, y + 20, F(500, 25), '#53565a'); y += 70; }
+  sect('سجل التمارين — نموذج (١٢)');
+  if (db.events.length) table([{h:'التاريخ', w:.15}, {h:'النوع', w:.14}, {h:'الفرضية', w:.29, a:'s'}, {h:'الحاضرات', w:.11}, {h:'الإخلاء', w:.11}, {h:'الحصر', w:.10}, {h:'مفقودة', w:.10}],
+    [...db.events].reverse().map(e => { const a = agg(e); return [new Date(e.start).toLocaleDateString('ar-SA-u-ca-gregory-nu-arab'), EVT[e.type], SCEN[e.scen].t, AR(a.p + a.i + a.f), e.evac ? mmss(e.evac - e.start) : '—', a.all ? mmss(a.done - e.start) : '—', AR(a.m)]; }));
+  else { txt('لا توجد أحداث مسجّلة.', R, y + 20, F(500, 25), '#53565a'); y += 70; }
+  pages.forEach((p, i) => { cx = p.getContext('2d'); cx.direction = 'rtl'; cx.textBaseline = 'middle'; txt(`نظام تطبيق حماية · صفحة ${AR(i + 1)} من ${AR(pages.length)}`, PG.w / 2, PG.h - PG.m + 10, F(500, 21), '#8a8f98', 'center'); });
+  return pages;
+};
+const backupPdf = async code => {
+  const pages = await backupPages(), enc = new TextEncoder(), parts = [], offs = []; let len = 0;
+  const put = x => { const b = typeof x === 'string' ? enc.encode(x) : x; parts.push(b); len += b.length; };
+  const obj = (n, ...body) => { offs[n] = len; put(`${n} 0 obj\n`); body.forEach(put); put('\nendobj\n'); };
+  const jpgs = await Promise.all(pages.map(c => new Promise((res, rej) => c.toBlob(b => b ? b.arrayBuffer().then(a => res(new Uint8Array(a)), rej) : rej(new Error('jpeg')), 'image/jpeg', 0.9))));
+  const n = pages.length, pw = 595.28, ph = 841.89, hex = s => '<FEFF' + [...s].map(c => c.charCodeAt(0).toString(16).padStart(4, '0')).join('') + '>';
+  put(new Uint8Array([37, 80, 68, 70, 45, 49, 46, 55, 10, 37, 226, 227, 207, 211, 10]));
+  obj(1, `<< /Type /Catalog /Pages 2 0 R /Names << /EmbeddedFiles << /Names [(himaya-backup.txt) 3 0 R] >> >> >>`);
+  obj(2, `<< /Type /Pages /Kids [${pages.map((_, i) => `${5 + i * 3} 0 R`).join(' ')}] /Count ${n} >>`);
+  obj(3, `<< /Type /Filespec /F (himaya-backup.txt) /UF (himaya-backup.txt) /EF << /F 4 0 R >> >>`);
+  const d = enc.encode('HMBK1:' + code);
+  obj(4, `<< /Type /EmbeddedFile /Subtype /text#2Fplain /Length ${d.length} >>\nstream\n`, d, '\nendstream');
+  jpgs.forEach((j, i) => {
+    const p = 5 + i * 3, c = `q ${pw} 0 0 ${ph} 0 0 cm /Im${i} Do Q`;
+    obj(p, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pw} ${ph}] /Resources << /XObject << /Im${i} ${p + 2} 0 R >> >> /Contents ${p + 1} 0 R >>`);
+    obj(p + 1, `<< /Length ${c.length} >>\nstream\n`, c, '\nendstream');
+    obj(p + 2, `<< /Type /XObject /Subtype /Image /Width ${PG.w} /Height ${PG.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${j.length} >>\nstream\n`, j, '\nendstream');
+  });
+  const size = 5 + n * 3, info = size;
+  obj(info, `<< /Title ${hex('نسخة احتياطية — ' + (db.school.name || 'نظام تطبيق حماية'))} /Producer (himaya) >>`);
+  const xref = len;
+  put(`xref\n0 ${size + 1}\n0000000000 65535 f \n` + offs.slice(1, size + 1).map(o => String(o).padStart(10, '0') + ' 00000 n \n').join(''));
+  put(`trailer\n<< /Size ${size + 1} /Root 1 0 R /Info ${info} 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  return new Blob(parts, {type:'application/pdf'});
 };
 const showQR = (texts, title, note) => { qrPages = {texts, i:0, title, note}; drawQR(); };
 const drawQR = () => {
@@ -966,7 +1022,7 @@ const A = {
   pkgQR:async b => { const p = split(await pkgText(b.dataset.id || null)); showQR(p, b.dataset.id ? 'رمز قائمة ' + clsById(b.dataset.id).name : 'رمز قوائم كل الفصول', p.length > 1 ? `القوائم في ${AR(p.length)} رموز. تمسحها المعلمة بالترتيب من شاشة «المعلمة».` : 'تمسحه المعلمة من شاشة «المعلمة».'); },
   qrNext:() => { qrPages.i++; drawQR(); }, qrPrev:() => { qrPages.i--; drawQR(); },
   dlPkg:async () => download('himaya-lists.json', await pkgText(), 'text/plain'),
-  dlBackup:async () => { db.lastBackup = now(); save(); await download('himaya-backup-' + new Date().toISOString().slice(0, 10) + '.html', backupHtml(await encodeZ({k:'backup', db})), 'text/html'); render(); },
+  dlBackup:async () => { let pdf; try { pdf = await backupPdf(await encodeZ({k:'backup', db})); } catch (e) { return toast('تعذّر إنشاء ملف النسخة في هذا المتصفح'); } db.lastBackup = now(); save(); await download('himaya-backup-' + new Date().toISOString().slice(0, 10) + '.pdf', pdf, 'application/pdf'); render(); },
   openJson:() => $('#fJson').click(),
   wipe:() => ask('مسح كل بيانات هذا الجهاز نهائياً؟ احفظي نسخة أولاً.', () => { db = fresh(); save(); go('home'); }, 'مسح'),
   tStart:b => startTeacher(b.dataset.id),
@@ -1027,7 +1083,7 @@ document.addEventListener('change', e => {
 document.addEventListener('input', e => { if (e.target.id === 'exQ') { const q = norm(e.target.value); document.querySelectorAll('#exList [data-q]').forEach(r => { r.hidden = q && !r.dataset.q.includes(q); }); } });
 const onImg = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; const m = $('#scanMsg'); if (m) m.textContent = 'جارٍ قراءة الصورة…'; const txt = await decodeImage(f); if (txt) handleScan(txt); else if ($('#scanMsg')) $('#scanMsg').textContent = 'لم يُقرأ الرمز. قرّبي الصورة واجعلي الرمز واضحاً.'; };
 $('#fPhoto').addEventListener('change', onImg); $('#fImg').addEventListener('change', onImg);
-$('#fJson').addEventListener('change', async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { let t = await f.text(); const em = t.match(/<script[^>]*id="himaya-data"[^>]*>([^<]*)<\/script>/); if (em) t = em[1].trim(); let o; try { o = await receive(t); } catch (x) { const j = JSON.parse(t); o = {obj:j.k ? j : {k:'backup', db:j}}; } if (o.obj) handleObj(o.obj); } catch (x) { toast('الملف غير صالح'); } });
+$('#fJson').addEventListener('change', async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { let t = await f.text(); const em = t.match(/HMBK1:(HM[23]:[A-Za-z0-9+/=]+)/) || t.match(/<script[^>]*id="himaya-data"[^>]*>([^<]*)<\/script>/); if (em) t = em[1].trim(); let o; try { o = await receive(t); } catch (x) { const j = JSON.parse(t); o = {obj:j.k ? j : {k:'backup', db:j}}; } if (o.obj) handleObj(o.obj); } catch (x) { toast('الملف غير صالح'); } });
 const tick = () => document.querySelectorAll('[data-tick]').forEach(el => { el.textContent = mmss(now() - +el.dataset.tick); });
 setInterval(tick, 1000);
 if ('serviceWorker' in navigator && !inFrame && (location.protocol === 'https:' || location.hostname === 'localhost')) { navigator.serviceWorker.register('sw.js').catch(() => {}); }
